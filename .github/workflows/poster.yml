@@ -3,7 +3,7 @@ name: Pathways poster
 # Every 10 minutes: read Mohamed's Telegram approvals, then publish approved posts whose time has come.
 on:
   schedule:
-    - cron: "*/10 * * * *"
+    - cron: "7,17,27,37,47,57 * * * *"
   workflow_dispatch:
     inputs:
       dry_run:
