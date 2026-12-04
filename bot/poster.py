@@ -378,7 +378,24 @@ def sync_telegram():
         f.write(str(offset))
 
 
+def self_test():
+    """Read-only check that the keys work from wherever this runs. Publishes and sends nothing."""
+    tok, ig, page = kc("meta_page_token"), kc("meta_ig_id"), kc("meta_page_id")
+    pg = http(f"{GRAPH}/{page}?" + urllib.parse.urlencode({"fields": "name", "access_token": tok}))
+    acc = http(f"{GRAPH}/{ig}?" + urllib.parse.urlencode({"fields": "username,media_count", "access_token": tok}))
+    me = http(f"https://api.telegram.org/bot{kc('telegram_bot_token')}/getMe")
+    inbox = os.path.join(STATE, "inbox.enc")
+    readable = bool(_crypt(open(inbox, "rb").read(), True)) if os.path.exists(inbox) else "no inbox yet"
+    print("Facebook page:", pg.get("name") or pg.get("error"))
+    print("Instagram:", acc.get("username") or acc.get("error"), "| posts:", acc.get("media_count"))
+    print("Telegram bot:", (me.get("result") or {}).get("username") or me)
+    print("Encrypted inbox readable:", readable)
+    print("Queue:", sorted(os.listdir(QUEUE)))
+
+
 def main():
+    if "--self-test" in sys.argv:
+        return self_test()
     for d in (QUEUE, POSTED, LOGS):
         os.makedirs(d, exist_ok=True)
     lock = open(os.path.join(BASE, ".poster.lock"), "w")

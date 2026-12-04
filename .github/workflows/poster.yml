@@ -10,6 +10,10 @@ on:
         description: "Test run: do everything except publish"
         type: boolean
         default: false
+      self_test:
+        description: "Read-only check of the keys (posts and sends nothing)"
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -34,7 +38,7 @@ jobs:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
           INBOX_KEY: ${{ secrets.INBOX_KEY }}
-        run: python3 -I bot/poster.py ${{ inputs.dry_run && '--dry-run' || '' }}
+        run: python3 -I bot/poster.py ${{ inputs.dry_run && '--dry-run' || '' }} ${{ inputs.self_test && '--self-test' || '' }}
 
       - name: Save the schedule and log
         if: always()
