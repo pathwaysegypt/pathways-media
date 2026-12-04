@@ -1,0 +1,32 @@
+{
+  "id": "w01-p1",
+  "publish_at": "2026-12-01 15:30",
+  "approved": true,
+  "approved_at": "2026-11-29T17:13:40+00:00 via Telegram",
+  "platforms": [
+    "instagram",
+    "facebook"
+  ],
+  "caption": "Ahlan wa sahlan, and welcome to Pathways 🌿\n\nWe are a destination management company. We design and operate tailored itineraries across all of Egypt for tour operators, travel agencies and travel advisors, and every itinerary starts from a brief, never from a brochure.\n\nOn this page we share the Egypt we work in every day: the souqs and food streets, life on the Nile, the heritage beyond the famous sites, and the welcome you feel at every door. Follow along, and tell us which corner of Egypt you would like to see first.\n\nBespoke by default.\n\n#pathwaysegypt #bespokebydefault #egypt #visitegypt #egypttravel #experienceegypt #egyptlovers #nile #cairo #slowtravel",
+  "images": [
+    "https://raw.githubusercontent.com/pathwaysegypt/pathways-media/main/posts/w01/p1/post1-slide1.jpg",
+    "https://raw.githubusercontent.com/pathwaysegypt/pathways-media/main/posts/w01/p1/post1-slide2.jpg",
+    "https://raw.githubusercontent.com/pathwaysegypt/pathways-media/main/posts/w01/p1/post1-slide3.jpg",
+    "https://raw.githubusercontent.com/pathwaysegypt/pathways-media/main/posts/w01/p1/post1-slide4.jpg",
+    "https://raw.githubusercontent.com/pathwaysegypt/pathways-media/main/posts/w01/p1/post1-slide5.jpg",
+    "https://raw.githubusercontent.com/pathwaysegypt/pathways-media/main/posts/w01/p1/post1-slide6.jpg"
+  ],
+  "status": {
+    "instagram": {
+      "done": true,
+      "id": "17900790693613518",
+      "at": "2026-12-01T15:33:32.951281+02:00"
+    },
+    "facebook": {
+      "done": true,
+      "id": "1372318232638909_122116891059532744",
+      "at": "2026-12-01T15:33:32.951281+02:00"
+    }
+  },
+  "title": "Welcome to Pathways"
+}

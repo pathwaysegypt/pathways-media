@@ -1,0 +1,406 @@
+#!/usr/bin/python3 -I
+"""Pathways posting helper.
+
+Publishes ONLY queue items that Mohamed approved, at their scheduled time, to Instagram and/or Facebook.
+Runs in the cloud every 10 minutes (GitHub Actions, .github/workflows/poster.yml).
+Keys come from GitHub encrypted secrets (environment variables); on a Mac it falls back to the Keychain.
+Safe to run by hand:
+  poster.py            normal run
+  poster.py --dry-run  do everything except the final publish calls
+Queue:   ~/Projects/pathways-social/queue/<id>.json
+Done:    ~/Projects/pathways-social/posted/<id>.json
+Log:     ~/Projects/pathways-social/logs/poster.log
+
+Queue item format:
+{
+  "id": "2026-12-01-intro",
+  "publish_at": "2026-12-01 15:00",            # Cairo time
+  "approved": true, "approved_at": "...",      # set only after Mohamed's approval
+  "platforms": ["instagram", "facebook"],
+  "caption": "...",
+  "images": ["https://raw.githubusercontent.com/pathwaysegypt/pathways-media/main/..."],
+  "status": {}                                 # filled in by this script, per platform
+}
+"""
+import json, os, subprocess, sys, time, fcntl, urllib.request, urllib.parse, urllib.error
+from datetime import datetime, timedelta
+from zoneinfo import ZoneInfo
+
+BASE = os.environ.get("PATHWAYS_BASE") or os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+QUEUE, POSTED, LOGS = (os.path.join(BASE, d) for d in ("queue", "posted", "logs"))
+CAIRO = ZoneInfo("Africa/Cairo")
+GRAPH = "https://graph.facebook.com/v27.0"
+LATE_LIMIT = timedelta(hours=12)
+DRY = "--dry-run" in sys.argv
+
+
+def log(msg):
+    os.makedirs(LOGS, exist_ok=True)
+    with open(os.path.join(LOGS, "poster.log"), "a") as f:
+        f.write(f"{datetime.now(CAIRO):%Y-%m-%d %H:%M:%S} {'[DRY] ' if DRY else ''}{msg}\n")
+
+
+ENV_KEYS = {"meta_page_token": "META_PAGE_TOKEN", "meta_ig_id": "META_IG_ID", "meta_page_id": "META_PAGE_ID",
+            "telegram_bot_token": "TELEGRAM_BOT_TOKEN", "telegram_chat_id": "TELEGRAM_CHAT_ID", "inbox_key": "INBOX_KEY"}
+
+
+def kc(name):
+    v = os.environ.get(ENV_KEYS.get(name, ""), "")
+    if v:
+        return v.strip()
+    return subprocess.check_output(
+        ["/usr/bin/security", "find-generic-password", "-s", "pathways-social", "-a", name, "-w"]).decode().strip()
+
+
+def http(url, data=None, tries=None):
+    """POSTs (data given) are tried once: the caller checks for duplicates before trying again.
+    GETs are safe to repeat, so they get 3 tries."""
+    body = urllib.parse.urlencode(data).encode() if data is not None else None
+    tries = tries or (1 if data is not None else 3)
+    for n in range(tries):
+        try:
+            with urllib.request.urlopen(url, body, timeout=90) as r:
+                return json.load(r)
+        except urllib.error.HTTPError as e:
+            try:
+                return json.load(e)
+            except Exception:
+                return {"error": {"message": f"HTTP {e.code}"}}
+        except Exception:
+            if n == tries - 1:
+                raise
+            time.sleep(4 * (n + 1))
+
+
+def online():
+    """True only when both Meta and Telegram answer quickly (skips the Mac's brief sleep wake-ups)."""
+    for u in ("https://graph.facebook.com/", "https://api.telegram.org/"):
+        try:
+            urllib.request.urlopen(u, timeout=8)
+        except urllib.error.HTTPError:
+            pass  # any HTTP answer means the network works
+        except Exception:
+            return False
+    return True
+
+
+def telegram(text):
+    """Send to Mohamed. If it fails, keep it in the outbox and resend on the next run."""
+    try:
+        tok, chat = kc("telegram_bot_token"), kc("telegram_chat_id")
+        r = http(f"https://api.telegram.org/bot{tok}/sendMessage", {"chat_id": chat, "text": text})
+        if not r.get("ok"):
+            raise RuntimeError(r.get("description", "not ok"))
+        return True
+    except Exception as e:
+        log(f"telegram failed, kept in outbox: {e}")
+        os.makedirs(os.path.join(BASE, "state"), exist_ok=True)
+        with open(os.path.join(BASE, "state", "outbox.jsonl"), "a") as f:  # status messages only, nothing private
+            f.write(json.dumps({"text": text}, ensure_ascii=False) + "\n")
+        return False
+
+
+def flush_outbox():
+    path = os.path.join(BASE, "state", "outbox.jsonl")
+    if not os.path.exists(path):
+        return
+    with open(path) as f:
+        msgs = [json.loads(l)["text"] for l in f if l.strip()]
+    os.remove(path)
+    for m in msgs:
+        telegram(m)  # failures go straight back into the outbox
+
+
+def must(r, what):
+    if not isinstance(r, dict) or "error" in r or not (r.get("id") or r.get("success")):
+        raise RuntimeError(f"{what}: {r.get('error', r) if isinstance(r, dict) else r}")
+    return r
+
+
+def wait_ready(cid, tok, tries=30):
+    for _ in range(tries):
+        s = http(f"{GRAPH}/{cid}?" + urllib.parse.urlencode({"fields": "status_code", "access_token": tok}))
+        code = s.get("status_code")
+        if code == "FINISHED":
+            return
+        if code in ("ERROR", "EXPIRED"):
+            raise RuntimeError(f"Instagram media {code}")
+        time.sleep(5)
+    raise RuntimeError("Instagram media not ready in time")
+
+
+def _key(text):
+    return " ".join((text or "").split())[:120]
+
+
+def already_on_instagram(item, tok, ig):
+    r = http(f"{GRAPH}/{ig}/media?" + urllib.parse.urlencode({"fields": "id,caption,timestamp", "limit": 15, "access_token": tok}))
+    for m in r.get("data", []):
+        if _key(m.get("caption")) == _key(item["caption"]):
+            return m["id"]
+    return None
+
+
+def already_on_facebook(item, tok, page):
+    r = http(f"{GRAPH}/{page}/posts?" + urllib.parse.urlencode({"fields": "id,message", "limit": 15, "access_token": tok}))
+    for m in r.get("data", []):
+        if _key(m.get("message")) == _key(item["caption"]):
+            return m["id"]
+    return None
+
+
+def post_instagram(item, tok, ig, save):
+    """Resumable: every finished step is saved in item['status']['instagram'], so a post can be
+    completed across several short runs. Containers older than 20 h are rebuilt (Instagram expires them)."""
+    st = item["status"].setdefault("instagram", {})
+    found = already_on_instagram(item, tok, ig)
+    if found:
+        return found
+    imgs, cap = item["images"], item["caption"]
+    born = st.get("containers_at")
+    if born and datetime.now(CAIRO) - datetime.fromisoformat(born) > timedelta(hours=20):
+        st.pop("kids", None); st.pop("container", None); st.pop("containers_at", None)
+    if not st.get("container"):
+        st.setdefault("containers_at", datetime.now(CAIRO).isoformat())
+        if len(imgs) == 1:
+            st["container"] = must(http(f"{GRAPH}/{ig}/media", {"image_url": imgs[0], "caption": cap, "access_token": tok}), "IG media")["id"]
+            save()
+        else:
+            kids = st.setdefault("kids", [])
+            for u in imgs[len(kids):]:
+                k = must(http(f"{GRAPH}/{ig}/media", {"image_url": u, "is_carousel_item": "true", "access_token": tok}), "IG slide")
+                kids.append(k["id"]); save()
+            for k in kids:
+                wait_ready(k, tok)
+            st["container"] = must(http(f"{GRAPH}/{ig}/media", {"media_type": "CAROUSEL", "children": ",".join(kids),
+                                                               "caption": cap, "access_token": tok}), "IG carousel")["id"]
+            save()
+    wait_ready(st["container"], tok)
+    if DRY:
+        return "dry-run (container ready, not published)"
+    st["publish_tried"] = datetime.now(CAIRO).isoformat(); save()
+    try:
+        return must(http(f"{GRAPH}/{ig}/media_publish", {"creation_id": st["container"], "access_token": tok}), "IG publish")["id"]
+    except Exception:
+        time.sleep(10)
+        found = already_on_instagram(item, tok, ig)  # the publish may have worked even if the answer was lost
+        if found:
+            return found
+        raise
+
+
+def post_facebook(item, tok, page, save=None):
+    imgs, cap = item["images"], item["caption"]
+    found = already_on_facebook(item, tok, page)
+    if found:
+        return found
+    if DRY:
+        return "dry-run (not published)"
+    if len(imgs) == 1:
+        return must(http(f"{GRAPH}/{page}/photos", {"url": imgs[0], "caption": cap, "access_token": tok}), "FB photo")["id"]
+    ids = [must(http(f"{GRAPH}/{page}/photos", {"url": u, "published": "false", "access_token": tok}), "FB photo upload")["id"]
+           for u in imgs]
+    data = {"message": cap, "access_token": tok}
+    for i, pid in enumerate(ids):
+        data[f"attached_media[{i}]"] = json.dumps({"media_fbid": pid})
+    try:
+        return must(http(f"{GRAPH}/{page}/feed", data), "FB post")["id"]
+    except Exception:
+        time.sleep(10)
+        found = already_on_facebook(item, tok, page)
+        if found:
+            return found
+        raise
+
+
+def process(path):
+    with open(path) as f:
+        item = json.load(f)
+    iid = item.get("id", os.path.basename(path))
+    if not (item.get("approved") is True and item.get("approved_at")):
+        return  # never publish anything Mohamed has not approved
+    when = datetime.strptime(item["publish_at"], "%Y-%m-%d %H:%M").replace(tzinfo=CAIRO)
+    now = datetime.now(CAIRO)
+    if now < when:
+        return
+    status = item.setdefault("status", {})
+    started = any(v.get("done") for v in status.values() if isinstance(v, dict))
+    if now - when > LATE_LIMIT and not item.get("late_ok") and not started:
+        if not item.get("late_notified"):
+            item["late_notified"] = now.isoformat()
+            telegram(f"⏸ \"{item.get('title') or iid}\" was due {item['publish_at']} (Cairo), but the Mac was asleep or offline. "
+                     f"It was NOT posted. Tell Claude whether to post it now or reschedule it.")
+            log(f"{iid}: too late, held and notified")
+            with open(path, "w") as f:
+                json.dump(item, f, ensure_ascii=False, indent=2)
+        return
+    tok, ig, page = kc("meta_page_token"), kc("meta_ig_id"), kc("meta_page_id")
+
+    def save():
+        with open(path, "w") as f:
+            json.dump(item, f, ensure_ascii=False, indent=2)
+
+    for plat in item.get("platforms", []):
+        st = status.setdefault(plat, {})
+        if st.get("done"):
+            continue
+        try:
+            rid = post_instagram(item, tok, ig, save) if plat == "instagram" else post_facebook(item, tok, page, save)
+            st.update({"done": not DRY, "id": rid, "at": now.isoformat()})
+            st.pop("error", None)
+            log(f"{iid}: {plat} OK {rid}")
+        except Exception as e:
+            st.update({"error": str(e)[:300], "at": now.isoformat(), "fails": st.get("fails", 0) + 1})
+            log(f"{iid}: {plat} FAILED ({st['fails']}) {e}")
+            if not DRY and st["fails"] == 3:  # tell Mohamed once, not on every retry
+                telegram(f"⚠️ \"{item.get('title') or iid}\" is having trouble posting to {plat} "
+                         f"(internet problems). The helper keeps trying, and Claude will check.")
+        save()
+    if not DRY and all(status.get(p, {}).get("done") for p in item.get("platforms", [])):
+        os.makedirs(POSTED, exist_ok=True)
+        os.replace(path, os.path.join(POSTED, os.path.basename(path)))
+        telegram(f"✅ Posted \"{item.get('title') or iid}\" on {' and '.join(item['platforms'])}.")
+
+
+# ---------------------------------------------------------------- Telegram approvals
+STATE = os.path.join(BASE, "state")
+SLOTS = ["10:00", "15:30", "20:30"]  # standard posting windows, Cairo time
+
+
+def tg(method, data):
+    tok = kc("telegram_bot_token")
+    return http(f"https://api.telegram.org/bot{tok}/{method}", data)
+
+
+def _crypt(data, decrypt):
+    args = ["openssl", "enc", "-aes-256-cbc", "-pbkdf2", "-iter", "200000", "-md", "sha256", "-pass", "env:INBOX_PASS"]
+    args += ["-d"] if decrypt else ["-salt"]
+    env = dict(os.environ, INBOX_PASS=kc("inbox_key"))
+    return subprocess.run(args, input=data, capture_output=True, check=True, env=env).stdout
+
+
+def record(entry):
+    """Mohamed's taps and notes. Stored ENCRYPTED (state/inbox.enc) because the repository is public."""
+    os.makedirs(STATE, exist_ok=True)
+    path = os.path.join(STATE, "inbox.enc")
+    old = _crypt(open(path, "rb").read(), True) if os.path.exists(path) else b""
+    new = old + (json.dumps(entry, ensure_ascii=False) + "\n").encode()
+    with open(path, "wb") as f:
+        f.write(_crypt(new, False))
+
+
+def load_queue():
+    items = {}
+    for name in os.listdir(QUEUE):
+        if name.endswith(".json"):
+            p = os.path.join(QUEUE, name)
+            with open(p) as f:
+                it = json.load(f)
+            items[p] = it
+    return items
+
+
+def next_free_slot(taken, now):
+    day = now.date()
+    for _ in range(30):
+        for s in SLOTS:
+            t = datetime.strptime(f"{day} {s}", "%Y-%m-%d %H:%M").replace(tzinfo=CAIRO)
+            key = t.strftime("%Y-%m-%d %H:%M")
+            if t > now + timedelta(minutes=10) and key not in taken:
+                return key
+        day += timedelta(days=1)
+    return (now + timedelta(hours=1)).strftime("%Y-%m-%d %H:%M")
+
+
+def nice(when):
+    return datetime.strptime(when, "%Y-%m-%d %H:%M").strftime("%a %-d %b, %H:%M")
+
+
+def sync_telegram():
+    """Read Mohamed's taps and notes. Approve or hold matching queue items."""
+    chat = kc("telegram_chat_id")
+    os.makedirs(STATE, exist_ok=True)
+    off_file = os.path.join(STATE, "telegram_offset")
+    offset = int(open(off_file).read().strip() or 0) if os.path.exists(off_file) else 0
+    r = tg("getUpdates", {"offset": offset, "timeout": 0})
+    updates = r.get("result", []) if r.get("ok") else []
+    now = datetime.now(CAIRO)
+    for u in updates:
+        offset = max(offset, u["update_id"] + 1)
+        q, m = u.get("callback_query"), u.get("message")
+        sender = str(((q or m or {}).get("from") or {}).get("id", ""))
+        if sender != chat:
+            continue  # only Mohamed's own taps count
+        if m:
+            record({"at": now.isoformat(), "type": "note", "text": m.get("text", "")})
+            log(f"telegram note: {m.get('text', '')[:120]}")
+            tg("sendMessage", {"chat_id": chat, "text": "📝 Noted. Claude will read this at the next session."})
+            continue
+        data = q.get("data", "")
+        action, _, pid = data.partition(":")
+        record({"at": now.isoformat(), "type": "tap", "data": data})
+        items = load_queue()
+        match = [(p, it) for p, it in items.items() if pid in (it.get("id"), it.get("preview_id"))]
+        reply = None
+        name = lambda it: it.get("title") or it["id"]
+        if not match:
+            reply = "ℹ️ That preview is no longer waiting (already posted or replaced). Nothing changed."
+        else:
+            p, it = match[0]
+            if action == "approve":
+                if it.get("approved"):
+                    reply = f"✅ Already approved. \"{name(it)}\" goes out {nice(it['publish_at'])} (Cairo)."
+                else:
+                    taken = {x.get("publish_at") for x in items.values() if x is not it}
+                    when = datetime.strptime(it["publish_at"], "%Y-%m-%d %H:%M").replace(tzinfo=CAIRO)
+                    moved = ""
+                    if when <= now + timedelta(minutes=5) or it["publish_at"] in taken:
+                        it["publish_at"] = next_free_slot(taken, now)
+                        moved = " (its original time had passed, so it moved to the next free slot)"
+                    it.update({"approved": True, "approved_at": now.isoformat() + " via Telegram",
+                               "late_ok": False})
+                    it.pop("hold_reason", None)
+                    it.pop("late_notified", None)
+                    reply = f"✅ Saved. \"{name(it)}\" will go out {nice(it['publish_at'])} (Cairo){moved}."
+                    log(f"{it['id']}: approved via Telegram for {it['publish_at']}")
+            elif action == "change":
+                it.update({"approved": False, "approved_at": None,
+                           "hold_reason": f"Change requested via Telegram {now:%Y-%m-%d %H:%M}"})
+                reply = (f"✏️ \"{name(it)}\" is on hold. Type what you'd like changed in this chat. "
+                         "Claude will fix it and send it back to you.")
+                log(f"{it['id']}: change requested via Telegram")
+            with open(p, "w") as f:
+                json.dump(it, f, ensure_ascii=False, indent=2)
+        tg("answerCallbackQuery", {"callback_query_id": q["id"], "text": (reply or "")[:190]})
+        if reply:
+            tg("sendMessage", {"chat_id": chat, "text": reply})
+    with open(off_file, "w") as f:
+        f.write(str(offset))
+
+
+def main():
+    for d in (QUEUE, POSTED, LOGS):
+        os.makedirs(d, exist_ok=True)
+    lock = open(os.path.join(BASE, ".poster.lock"), "w")
+    try:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
+        return  # another run is still working
+    if not online():
+        return  # asleep or no internet: try again on the next run, quietly
+    if not DRY:
+        flush_outbox()
+        try:
+            sync_telegram()
+        except Exception as e:
+            log(f"telegram sync error: {e}")
+    for name in sorted(os.listdir(QUEUE)):
+        if name.endswith(".json"):
+            try:
+                process(os.path.join(QUEUE, name))
+            except Exception as e:
+                log(f"{name}: unexpected error {e}")
+
+
+if __name__ == "__main__":
+    main()

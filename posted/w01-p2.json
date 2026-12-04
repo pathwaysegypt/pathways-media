@@ -1,0 +1,45 @@
+{
+  "id": "w01-p2",
+  "publish_at": "2026-12-03 20:30",
+  "approved": true,
+  "approved_at": "2026-12-04 Mohamed said post it now (chat)",
+  "platforms": [
+    "instagram",
+    "facebook"
+  ],
+  "caption": "The lanterns come on just before sunset, and Khan el-Khalili changes mood ☕\n\nPeople have been buying and selling in these lanes since the 14th century. Come in the late afternoon, look closely at the brass and glass, walk on to Al-Muizz Street to see the old mosques and houses, and stop for a glass of mint tea when your feet ask for it.\n\nSwipe for our slow guide, and save it for your Cairo days. Have you been? Tell us your favourite corner of the Khan.\n\n#khanelkhalili #islamiccairo #oldcairo #cairo #souq #egypt #visitegypt #egypttravel #pathwaysegypt #bespokebydefault",
+  "images": [
+    "https://raw.githubusercontent.com/pathwaysegypt/pathways-media/main/posts/w01/p2/post2-slide1.jpg",
+    "https://raw.githubusercontent.com/pathwaysegypt/pathways-media/main/posts/w01/p2/post2-slide2.jpg",
+    "https://raw.githubusercontent.com/pathwaysegypt/pathways-media/main/posts/w01/p2/post2-slide3.jpg",
+    "https://raw.githubusercontent.com/pathwaysegypt/pathways-media/main/posts/w01/p2/post2-slide4.jpg",
+    "https://raw.githubusercontent.com/pathwaysegypt/pathways-media/main/posts/w01/p2/post2-slide5.jpg",
+    "https://raw.githubusercontent.com/pathwaysegypt/pathways-media/main/posts/w01/p2/post2-slide6.jpg"
+  ],
+  "status": {
+    "instagram": {
+      "done": true,
+      "at": "2026-12-04T13:10:42.985246+02:00",
+      "containers_at": "2026-12-04T13:10:44.018875+02:00",
+      "kids": [
+        "17948084409144250",
+        "17948084451144250",
+        "17948084484144250",
+        "17948084502144250",
+        "17948084523144250",
+        "17948084547144250"
+      ],
+      "container": "17948084568144250",
+      "publish_tried": "2026-12-04T13:11:25.420539+02:00",
+      "id": "17991974637095034"
+    },
+    "facebook": {
+      "done": true,
+      "id": "1372318232638909_122117503983532744",
+      "at": "2026-12-04T00:01:21.554503+02:00"
+    }
+  },
+  "title": "Khan el-Khalili guide",
+  "late_notified": "2026-12-04T11:02:58.341626+02:00",
+  "late_ok": true
+}

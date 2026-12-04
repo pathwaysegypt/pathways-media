@@ -1,0 +1,48 @@
+name: Pathways poster
+
+# Every 10 minutes: read Mohamed's Telegram approvals, then publish approved posts whose time has come.
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Test run: do everything except publish"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: pathways-poster
+  cancel-in-progress: false
+
+jobs:
+  post:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Run the posting helper
+        env:
+          TZ: Africa/Cairo
+          META_PAGE_TOKEN: ${{ secrets.META_PAGE_TOKEN }}
+          META_IG_ID: ${{ secrets.META_IG_ID }}
+          META_PAGE_ID: ${{ secrets.META_PAGE_ID }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          INBOX_KEY: ${{ secrets.INBOX_KEY }}
+        run: python3 -I bot/poster.py ${{ inputs.dry_run && '--dry-run' || '' }}
+
+      - name: Save the schedule and log
+        if: always()
+        run: |
+          git config user.name "Pathways bot"
+          git config user.email "pathways-bot@users.noreply.github.com"
+          git add queue posted state logs
+          if ! git diff --cached --quiet; then
+            git commit -q -m "bot: update schedule and log"
+            for i in 1 2 3; do git pull -q --rebase && git push -q && break; sleep 5; done
+          fi
