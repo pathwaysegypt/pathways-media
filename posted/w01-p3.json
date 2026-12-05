@@ -14,7 +14,27 @@
     "https://raw.githubusercontent.com/pathwaysegypt/pathways-media/main/posts/w01/p3/post3-slide3.jpg",
     "https://raw.githubusercontent.com/pathwaysegypt/pathways-media/main/posts/w01/p3/post3-slide4.jpg"
   ],
-  "status": {},
+  "status": {
+    "instagram": {
+      "containers_at": "2026-12-05T12:06:44.194516+02:00",
+      "kids": [
+        "17948266605144250",
+        "17948266626144250",
+        "17948266656144250",
+        "17948266680144250"
+      ],
+      "container": "17948266701144250",
+      "publish_tried": "2026-12-05T12:07:08.454108+02:00",
+      "done": true,
+      "id": "18606696781070147",
+      "at": "2026-12-05T12:06:43.778172+02:00"
+    },
+    "facebook": {
+      "done": true,
+      "id": "1372318232638909_122117864961532744",
+      "at": "2026-12-05T12:06:43.778172+02:00"
+    }
+  },
   "preview_id": "w01-p3v2",
   "title": "Koshary, layer by layer",
   "late_ok": false
