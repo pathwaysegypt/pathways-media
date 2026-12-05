@@ -228,7 +228,7 @@ def process(path):
     if now - when > LATE_LIMIT and not item.get("late_ok") and not started:
         if not item.get("late_notified"):
             item["late_notified"] = now.isoformat()
-            telegram(f"⏸ \"{item.get('title') or iid}\" was due {item['publish_at']} (Cairo), but the Mac was asleep or offline. "
+            telegram(f"⏸ \"{item.get('title') or iid}\" was due {item['publish_at']} (Cairo), but the posting helper could not run in time. "
                      f"It was NOT posted. Tell Claude whether to post it now or reschedule it.")
             log(f"{iid}: too late, held and notified")
             with open(path, "w") as f:
