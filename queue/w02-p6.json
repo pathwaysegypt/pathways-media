@@ -1,8 +1,8 @@
 {
   "id": "w02-p6",
   "publish_at": "2026-12-10 20:30",
-  "approved": false,
-  "approved_at": null,
+  "approved": true,
+  "approved_at": "2026-12-05T15:30:12.296061+02:00 via Telegram",
   "platforms": [
     "instagram",
     "facebook"
@@ -17,5 +17,6 @@
     "https://raw.githubusercontent.com/pathwaysegypt/pathways-media/main/posts/w02/p6/post6-slide6.jpg"
   ],
   "status": {},
-  "title": "Bread at dawn: aish baladi"
+  "title": "Bread at dawn: aish baladi",
+  "late_ok": false
 }

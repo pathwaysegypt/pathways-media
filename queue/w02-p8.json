@@ -1,8 +1,8 @@
 {
   "id": "w02-p8",
   "publish_at": "2026-12-13 15:30",
-  "approved": false,
-  "approved_at": null,
+  "approved": true,
+  "approved_at": "2026-12-05T15:30:12.296061+02:00 via Telegram",
   "platforms": [
     "instagram",
     "facebook"
@@ -13,5 +13,6 @@
     "https://raw.githubusercontent.com/pathwaysegypt/pathways-media/main/posts/w02/p8/post8-slide2.jpg"
   ],
   "status": {},
-  "title": "Word of the week: Shukran"
+  "title": "Word of the week: Shukran",
+  "late_ok": false
 }

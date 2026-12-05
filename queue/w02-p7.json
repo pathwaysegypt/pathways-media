@@ -1,8 +1,8 @@
 {
   "id": "w02-p7",
   "publish_at": "2026-12-12 10:00",
-  "approved": false,
-  "approved_at": null,
+  "approved": true,
+  "approved_at": "2026-12-05T15:30:12.296061+02:00 via Telegram",
   "platforms": [
     "instagram",
     "facebook"
@@ -17,5 +17,6 @@
     "https://raw.githubusercontent.com/pathwaysegypt/pathways-media/main/posts/w02/p7/post7-slide6.jpg"
   ],
   "status": {},
-  "title": "The Mosque of Ibn Tulun"
+  "title": "The Mosque of Ibn Tulun",
+  "late_ok": false
 }
