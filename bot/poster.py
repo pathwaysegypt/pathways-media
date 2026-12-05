@@ -316,8 +316,142 @@ def nice(when):
     return datetime.strptime(when, "%Y-%m-%d %H:%M").strftime("%a %-d %b, %H:%M")
 
 
+# ---------------------------------------------------------------- Comments: watch, ask Mohamed, reply
+COMMENTS = os.path.join(STATE, "comments.enc")  # ENCRYPTED: holds commenters' names and texts
+THANKS = ["Thank you! 🙏", "Shukran! So glad you enjoyed it 🌿", "Thank you so much ✨", "Shukran gazilan! 🙏"]
+OWN_REPLY_WINDOW = timedelta(minutes=60)
+
+
+def load_comments():
+    if os.path.exists(COMMENTS):
+        return json.loads(_crypt(open(COMMENTS, "rb").read(), True) or b"{}")
+    return {}
+
+
+def save_comments(st):
+    os.makedirs(STATE, exist_ok=True)
+    with open(COMMENTS, "wb") as f:
+        f.write(_crypt(json.dumps(st, ensure_ascii=False).encode(), False))
+
+
+def _short(text, n=40):
+    t = " ".join((text or "").split())
+    return t if len(t) <= n else t[:n - 1] + "…"
+
+
+def fetch_comments(tok, ig, page):
+    """All comments (and replies) on our recent posts, except our own. Read-only."""
+    out = []
+    sub = "id,text,username,timestamp"
+    r = http(f"{GRAPH}/{ig}/media?" + urllib.parse.urlencode(
+        {"fields": f"id,caption,comments{{{sub},replies{{{sub}}}}}", "limit": 15, "access_token": tok}))
+    me = (http(f"{GRAPH}/{ig}?" + urllib.parse.urlencode({"fields": "username", "access_token": tok})) or {}).get("username")
+    for m in r.get("data", []):
+        for c in (m.get("comments") or {}).get("data", []):
+            for x in [c] + (c.get("replies") or {}).get("data", []):
+                if x.get("username") and x.get("username") != me:
+                    out.append({"platform": "Instagram", "id": x["id"], "reply_to": c["id"], "who": "@" + x["username"],
+                                "text": x.get("text", ""), "post": _short(m.get("caption"))})
+    sub = "id,message,from,created_time"
+    r = http(f"{GRAPH}/{page}/posts?" + urllib.parse.urlencode(
+        {"fields": f"id,message,comments{{{sub},comments{{{sub}}}}}", "limit": 15, "access_token": tok}))
+    for m in r.get("data", []):
+        for c in (m.get("comments") or {}).get("data", []):
+            for x in [c] + (c.get("comments") or {}).get("data", []):
+                frm = x.get("from") or {}
+                if frm.get("id") != page:
+                    out.append({"platform": "Facebook", "id": x["id"], "reply_to": c["id"],
+                                "who": frm.get("name") or "Someone", "text": x.get("message", ""),
+                                "post": _short(m.get("message"))})
+    return out
+
+
+def check_comments():
+    """Send each NEW comment to Mohamed with reply buttons. Never replies by itself."""
+    tok, ig, page, chat = kc("meta_page_token"), kc("meta_ig_id"), kc("meta_page_id"), kc("telegram_chat_id")
+    st = load_comments()
+    seen, pending = set(st.get("seen", [])), st.setdefault("pending", {})
+    for c in fetch_comments(tok, ig, page):
+        if c["id"] in seen:
+            continue
+        k = str(st.get("next", 1))
+        kb = {"inline_keyboard": [[{"text": "🙏 Thank you!", "callback_data": f"cthx:{k}"},
+                                   {"text": "✍️ Write my own", "callback_data": f"cown:{k}"},
+                                   {"text": "🚫 Skip", "callback_data": f"cskip:{k}"}]]}
+        r = tg("sendMessage", {"chat_id": chat, "reply_markup": json.dumps(kb), "text":
+               f"💬 New {c['platform']} comment\nOn: \"{c['post']}\"\n\n{c['who']}: {c['text'][:1500]}"})
+        if not r.get("ok"):
+            break  # try again next run
+        pending[k] = c
+        seen.add(c["id"])
+        st["next"] = int(k) + 1
+        log(f"comment {k} ({c['platform']}) sent to Mohamed")
+    st["seen"] = sorted(seen)
+    save_comments(st)
+
+
+def post_reply(c, text):
+    tok = kc("meta_page_token")
+    edge = "replies" if c["platform"] == "Instagram" else "comments"
+    return must(http(f"{GRAPH}/{c['reply_to']}/{edge}", {"message": text, "access_token": tok}), "reply")
+
+
+def comment_tap(action, k, now):
+    st = load_comments()
+    c = st.get("pending", {}).get(k)
+    if not c:
+        return "ℹ️ That comment was already handled. Nothing changed."
+    if action == "cskip":
+        st["pending"].pop(k)
+        reply = "🚫 Skipped. No reply posted."
+    elif action == "cown":
+        st["awaiting"] = {"k": k, "at": now.isoformat()}
+        reply = f"✍️ Type your reply to {c['who']} as your next message here (within 1 hour). Send /cancel to stop."
+    else:
+        text = THANKS[int(k) % len(THANKS)]
+        try:
+            post_reply(c, text)
+        except Exception as e:
+            log(f"comment {k}: reply failed {e}")
+            return f"⚠️ Couldn't post the reply on {c['platform']} ({_short(str(e), 80)}). Nothing was posted."
+        st["pending"].pop(k)
+        reply = f"✅ Replied to {c['who']} on {c['platform']}: \"{text}\""
+        log(f"comment {k}: thank-you reply posted")
+    save_comments(st)
+    return reply
+
+
+def own_reply(text, now):
+    """Mohamed's typed text after tapping ✍️. Returns a reply message, or None if no reply is awaited."""
+    st = load_comments()
+    aw = st.get("awaiting")
+    if not aw or now - datetime.fromisoformat(aw["at"]) > OWN_REPLY_WINDOW:
+        return None
+    st.pop("awaiting")
+    c = st.get("pending", {}).get(aw["k"])
+    if text.strip().lower() == "/cancel" or not c:
+        save_comments(st)
+        return "👍 Cancelled. No reply posted."
+    try:
+        post_reply(c, text.strip())
+    except Exception as e:
+        save_comments(st)
+        log(f"comment {aw['k']}: own reply failed {e}")
+        return f"⚠️ Couldn't post your reply ({_short(str(e), 80)}). Nothing was posted."
+    st["pending"].pop(aw["k"])
+    save_comments(st)
+    log(f"comment {aw['k']}: Mohamed's own reply posted")
+    return f"✅ Your reply to {c['who']} is posted on {c['platform']}."
+
+
+def clear_awaiting():
+    st = load_comments()
+    if st.pop("awaiting", None):
+        save_comments(st)
+
+
 def sync_telegram():
-    """Read Mohamed's taps and notes. Approve or hold matching queue items."""
+    """Read Mohamed's taps and notes. Approve or hold matching queue items; handle comment replies."""
     chat = kc("telegram_chat_id")
     os.makedirs(STATE, exist_ok=True)
     off_file = os.path.join(STATE, "telegram_offset")
@@ -332,13 +466,26 @@ def sync_telegram():
         if sender != chat:
             continue  # only Mohamed's own taps count
         if m:
-            record({"at": now.isoformat(), "type": "note", "text": m.get("text", "")})
-            log(f"telegram note: {m.get('text', '')[:120]}")
+            text = m.get("text", "")
+            answer = own_reply(text, now) if text else None
+            if answer:
+                record({"at": now.isoformat(), "type": "comment-reply", "text": text})
+                tg("sendMessage", {"chat_id": chat, "text": answer})
+                continue
+            record({"at": now.isoformat(), "type": "note", "text": text})
+            log(f"telegram note: {text[:120]}")
             tg("sendMessage", {"chat_id": chat, "text": "📝 Noted. Claude will read this at the next session."})
             continue
         data = q.get("data", "")
         action, _, pid = data.partition(":")
         record({"at": now.isoformat(), "type": "tap", "data": data})
+        if action in ("cthx", "cown", "cskip"):
+            reply = comment_tap(action, pid, now)
+            tg("answerCallbackQuery", {"callback_query_id": q["id"], "text": reply[:190]})
+            tg("sendMessage", {"chat_id": chat, "text": reply})
+            continue
+        if action == "change":
+            clear_awaiting()  # his next typed message is about the post, not a comment reply
         items = load_queue()
         match = [(p, it) for p, it in items.items() if pid in (it.get("id"), it.get("preview_id"))]
         reply = None
@@ -411,6 +558,10 @@ def main():
             sync_telegram()
         except Exception as e:
             log(f"telegram sync error: {e}")
+        try:
+            check_comments()
+        except Exception as e:
+            log(f"comment check error: {e}")
     for name in sorted(os.listdir(QUEUE)):
         if name.endswith(".json"):
             try:
