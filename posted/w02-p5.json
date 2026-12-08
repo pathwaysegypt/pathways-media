@@ -17,7 +17,30 @@
     "https://raw.githubusercontent.com/pathwaysegypt/pathways-media/main/posts/w02/p5/post5-slide6.jpg",
     "https://raw.githubusercontent.com/pathwaysegypt/pathways-media/main/posts/w02/p5/post5-slide7.jpg"
   ],
-  "status": {},
+  "status": {
+    "instagram": {
+      "containers_at": "2026-12-08T15:30:18.022997+02:00",
+      "kids": [
+        "17948931873144250",
+        "17948931894144250",
+        "17948931939144250",
+        "17948931987144250",
+        "17948932011144250",
+        "17948932035144250",
+        "17948932119144250"
+      ],
+      "container": "17948932161144250",
+      "publish_tried": "2026-12-08T15:31:12.182536+02:00",
+      "done": true,
+      "id": "18075488510495678",
+      "at": "2026-12-08T15:30:17.782378+02:00"
+    },
+    "facebook": {
+      "done": true,
+      "id": "1372318232638909_122118626883532744",
+      "at": "2026-12-08T15:30:17.782378+02:00"
+    }
+  },
   "title": "What is a dahabiya?",
   "late_ok": false
 }
