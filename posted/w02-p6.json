@@ -16,7 +16,29 @@
     "https://raw.githubusercontent.com/pathwaysegypt/pathways-media/main/posts/w02/p6/post6-slide5.jpg",
     "https://raw.githubusercontent.com/pathwaysegypt/pathways-media/main/posts/w02/p6/post6-slide6.jpg"
   ],
-  "status": {},
+  "status": {
+    "instagram": {
+      "containers_at": "2026-12-10T20:30:20.801426+02:00",
+      "kids": [
+        "17949410679144250",
+        "17949410697144250",
+        "17949410715144250",
+        "17949410742144250",
+        "17949410781144250",
+        "17949410802144250"
+      ],
+      "container": "17949410847144250",
+      "publish_tried": "2026-12-10T20:30:53.427865+02:00",
+      "done": true,
+      "id": "17867825772696411",
+      "at": "2026-12-10T20:30:20.417897+02:00"
+    },
+    "facebook": {
+      "done": true,
+      "id": "1372318232638909_122119226913532744",
+      "at": "2026-12-10T20:30:20.417897+02:00"
+    }
+  },
   "title": "Bread at dawn: aish baladi",
   "late_ok": false
 }
