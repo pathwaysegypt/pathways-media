@@ -16,7 +16,29 @@
     "https://raw.githubusercontent.com/pathwaysegypt/pathways-media/main/posts/w02/p7/post7-slide5.jpg",
     "https://raw.githubusercontent.com/pathwaysegypt/pathways-media/main/posts/w02/p7/post7-slide6.jpg"
   ],
-  "status": {},
+  "status": {
+    "instagram": {
+      "containers_at": "2026-12-12T10:00:18.022464+02:00",
+      "kids": [
+        "17949780285144250",
+        "17949780315144250",
+        "17949780333144250",
+        "17949780351144250",
+        "17949780369144250",
+        "17949780387144250"
+      ],
+      "container": "17949780405144250",
+      "publish_tried": "2026-12-12T10:00:53.500522+02:00",
+      "done": true,
+      "id": "18489608329119656",
+      "at": "2026-12-12T10:00:17.502419+02:00"
+    },
+    "facebook": {
+      "done": true,
+      "id": "1372318232638909_122119577169532744",
+      "at": "2026-12-12T10:00:17.502419+02:00"
+    }
+  },
   "title": "The Mosque of Ibn Tulun",
   "late_ok": false
 }
