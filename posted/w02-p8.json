@@ -12,7 +12,25 @@
     "https://raw.githubusercontent.com/pathwaysegypt/pathways-media/main/posts/w02/p8/post8-slide1.jpg",
     "https://raw.githubusercontent.com/pathwaysegypt/pathways-media/main/posts/w02/p8/post8-slide2.jpg"
   ],
-  "status": {},
+  "status": {
+    "instagram": {
+      "containers_at": "2026-12-13T15:30:12.762368+02:00",
+      "kids": [
+        "17950043769144250",
+        "17950043787144250"
+      ],
+      "container": "17950043805144250",
+      "publish_tried": "2026-12-13T15:30:29.942089+02:00",
+      "done": true,
+      "id": "18100165796660623",
+      "at": "2026-12-13T15:30:12.529606+02:00"
+    },
+    "facebook": {
+      "done": true,
+      "id": "1372318232638909_122119859949532744",
+      "at": "2026-12-13T15:30:12.529606+02:00"
+    }
+  },
   "title": "Word of the week: Shukran",
   "late_ok": false
 }
