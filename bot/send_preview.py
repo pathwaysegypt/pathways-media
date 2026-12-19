@@ -1,8 +1,9 @@
 #!/usr/bin/python3 -I
 """Stage a week's posts in the cloud queue (NOT approved), then send previews to Mohamed on Telegram.
 
-Usage: send_preview.py "<week folder>" <week-code> [--stage-only]
+Usage: send_preview.py "<week folder>" <week-code> [--stage-only] [--only 9,11]
   The week folder holds post-N/ subfolders, each with slides/*.jpg, caption.txt and sources.csv.
+  A Reel has video/*.mp4 and video/*-cover.jpg instead of slides/.
   week-code is like w02. Queue ids and button data read "w02-p5".
 
 What it does, in order:
@@ -67,16 +68,21 @@ def title_of(header, cap):
     first = section(cap, "CAPTION").splitlines()[0].strip()
     return first if len(first) <= 60 else first[:57].rsplit(" ", 1)[0] + "…"
 
-def load_posts(folder, code):
+def load_posts(folder, code, only=None):
     out = []
     for d in sorted((d for d in os.listdir(folder) if re.fullmatch(r"post-\d+", d)), key=lambda d: int(d[5:])):
         n = d.split("-")[1]
+        if only and n not in only:
+            continue
         sd = os.path.join(folder, d, "slides")
-        slides = sorted((f for f in os.listdir(sd) if f.endswith(".jpg")),
+        vd = os.path.join(folder, d, "video")
+        video = next((f for f in sorted(os.listdir(vd)) if f.endswith(".mp4")), None) if os.path.isdir(vd) else None
+        cover = next((f for f in sorted(os.listdir(vd)) if f.endswith("-cover.jpg")), None) if video else None
+        slides = [] if video else sorted((f for f in os.listdir(sd) if f.endswith(".jpg")),
                         key=lambda f: int(re.findall(r"slide(\d+)", f)[0]))
         cap = open(os.path.join(folder, d, "caption.txt")).read()
         header = cap.splitlines()[0]
-        out.append(dict(n=n, id=f"{code}-p{n}", dir=os.path.join(folder, d), slides=slides, cap=cap, header=header,
+        out.append(dict(n=n, id=f"{code}-p{n}", dir=os.path.join(folder, d), slides=slides, video=video, cover=cover, cap=cap, header=header,
                         caption=section(cap, "CAPTION"), tags=section(cap, "HASHTAGS"),
                         publish_at=publish_time(header), title=title_of(header, cap)))
     return out
@@ -94,6 +100,8 @@ def stage(posts, code):
         os.makedirs(dest, exist_ok=True)
         for f in p["slides"]:
             shutil.copy2(os.path.join(p["dir"], "slides", f), dest)
+        for f in filter(None, (p["video"], p["cover"])):
+            shutil.copyfile(os.path.join(p["dir"], "video", f), os.path.join(dest, f))
         src = os.path.join(p["dir"], "sources.csv")
         if os.path.exists(src):
             shutil.copy2(src, dest)
@@ -102,7 +110,14 @@ def stage(posts, code):
                 "caption": p["caption"] + ("\n\n" + p["tags"] if p["tags"] else ""),
                 "images": [f"{RAW}posts/{code}/p{p['n']}/{f}" for f in p["slides"]],
                 "status": {}, "title": p["title"]}
-        json.dump(item, open(qf, "w"), indent=2, ensure_ascii=False)
+        if p["video"]:
+            del item["images"]
+            item["video"] = f"{RAW}posts/{code}/p{p['n']}/{p['video']}"
+            if p["cover"]:
+                item["cover"] = f"{RAW}posts/{code}/p{p['n']}/{p['cover']}"
+        os.makedirs(os.path.dirname(qf), exist_ok=True)
+        with open(qf, "w") as f:
+            json.dump(item, f, indent=2, ensure_ascii=False)
         staged.append(p["id"])
         print("staged", p["id"], p["publish_at"], len(p["slides"]), "slides")
     if staged:
@@ -118,16 +133,20 @@ def send(posts, code, only):
     if not posts:
         print("nothing to send"); return
     call(api, "sendMessage", {"chat_id": chat, "text":
-        f"📅 Pathways, {code.upper()}: {len(posts)} posts for your approval.\n\n"
-        "Each post arrives as a photo album, then its caption and posting time.\n"
+        f"📅 Pathways, {code.upper()}: {len(posts)} post{'s' if len(posts) > 1 else ''} for your approval.\n\n"
+        "Each post arrives as a photo album or video, then its caption and posting time.\n"
         "Tap ✅ Approve or ✏️ Change under each one. To change something, tap ✏️ and type what to change.\n\n"
         "Your tap is picked up automatically within about 10 minutes and you'll get a confirmation. Nothing is published without your ✅."})
     for p in posts:
+        if p["video"]:
+            call(api, "sendVideo", {"chat_id": chat, "caption": "🎬 " + p["header"], "width": 1080, "height": 1920, "supports_streaming": "true"},
+                 {"video": os.path.join(p["dir"], "video", p["video"])})
         media = [{"type": "photo", "media": f"attach://s{i}"} for i in range(len(p["slides"]))]
-        media[0]["caption"] = p["header"]
-        call(api, "sendMediaGroup", {"chat_id": chat, "media": json.dumps(media)},
-             {f"s{i}": os.path.join(p["dir"], "slides", f) for i, f in enumerate(p["slides"])})
-        text = f"POST {p['n']}: {p['header']}\n\n{p['caption']}\n\n{p['tags']}"
+        if media:
+            media[0]["caption"] = p["header"]
+            call(api, "sendMediaGroup", {"chat_id": chat, "media": json.dumps(media)},
+                 {f"s{i}": os.path.join(p["dir"], "slides", f) for i, f in enumerate(p["slides"])})
+        text = f"{p['header']}\n\n{p['caption']}\n\n{p['tags']}"
         kb = {"inline_keyboard": [[{"text": "✅ Approve", "callback_data": f"approve:{p['id']}"},
                                    {"text": "✏️ Change", "callback_data": f"change:{p['id']}"}]]}
         call(api, "sendMessage", {"chat_id": chat, "text": text[:4000], "reply_markup": json.dumps(kb)})
@@ -135,7 +154,8 @@ def send(posts, code, only):
 
 if __name__ == "__main__":
     folder, code = sys.argv[1], sys.argv[2]
-    posts = load_posts(folder, code)
+    only = set(sys.argv[sys.argv.index("--only") + 1].split(",")) if "--only" in sys.argv else None
+    posts = load_posts(folder, code, only)
     staged = stage(posts, code)
     if "--stage-only" not in sys.argv:
         send(posts, code, set(staged))

@@ -19,6 +19,7 @@ Queue item format:
   "platforms": ["instagram", "facebook"],
   "caption": "...",
   "images": ["https://raw.githubusercontent.com/pathwaysegypt/pathways-media/main/..."],
+  "video": "https://...mp4", "cover": "https://...jpg",   # Reels: these two instead of "images"
   "status": {}                                 # filled in by this script, per platform
 }
 """
@@ -146,6 +147,11 @@ def already_on_facebook(item, tok, page):
     for m in r.get("data", []):
         if _key(m.get("message")) == _key(item["caption"]):
             return m["id"]
+    if item.get("video"):  # a new video can take a while to show up among the posts
+        r = http(f"{GRAPH}/{page}/videos?" + urllib.parse.urlencode({"fields": "id,description", "limit": 15, "access_token": tok}))
+        for m in r.get("data", []):
+            if _key(m.get("description")) == _key(item["caption"]):
+                return m["id"]
     return None
 
 
@@ -156,13 +162,19 @@ def post_instagram(item, tok, ig, save):
     found = already_on_instagram(item, tok, ig)
     if found:
         return found
-    imgs, cap = item["images"], item["caption"]
+    imgs, cap = item.get("images") or [], item["caption"]
     born = st.get("containers_at")
     if born and datetime.now(CAIRO) - datetime.fromisoformat(born) > timedelta(hours=20):
         st.pop("kids", None); st.pop("container", None); st.pop("containers_at", None)
     if not st.get("container"):
         st.setdefault("containers_at", datetime.now(CAIRO).isoformat())
-        if len(imgs) == 1:
+        if item.get("video"):
+            data = {"media_type": "REELS", "video_url": item["video"], "caption": cap, "share_to_feed": "true", "access_token": tok}
+            if item.get("cover"):
+                data["cover_url"] = item["cover"]
+            st["container"] = must(http(f"{GRAPH}/{ig}/media", data), "IG reel")["id"]
+            save()
+        elif len(imgs) == 1:
             st["container"] = must(http(f"{GRAPH}/{ig}/media", {"image_url": imgs[0], "caption": cap, "access_token": tok}), "IG media")["id"]
             save()
         else:
@@ -175,7 +187,12 @@ def post_instagram(item, tok, ig, save):
             st["container"] = must(http(f"{GRAPH}/{ig}/media", {"media_type": "CAROUSEL", "children": ",".join(kids),
                                                                "caption": cap, "access_token": tok}), "IG carousel")["id"]
             save()
-    wait_ready(st["container"], tok)
+    try:
+        wait_ready(st["container"], tok, tries=90 if item.get("video") else 30)
+    except RuntimeError as e:
+        if "Instagram media E" in str(e):  # ERROR / EXPIRED: build it again next time
+            st.pop("container", None); st.pop("kids", None); st.pop("containers_at", None); save()
+        raise
     if DRY:
         return "dry-run (container ready, not published)"
     st["publish_tried"] = datetime.now(CAIRO).isoformat(); save()
@@ -190,12 +207,21 @@ def post_instagram(item, tok, ig, save):
 
 
 def post_facebook(item, tok, page, save=None):
-    imgs, cap = item["images"], item["caption"]
+    imgs, cap = item.get("images") or [], item["caption"]
     found = already_on_facebook(item, tok, page)
     if found:
         return found
     if DRY:
         return "dry-run (not published)"
+    if item.get("video"):
+        try:
+            return must(http(f"{GRAPH}/{page}/videos", {"file_url": item["video"], "description": cap, "access_token": tok}), "FB video")["id"]
+        except Exception:
+            time.sleep(20)
+            found = already_on_facebook(item, tok, page)
+            if found:
+                return found
+            raise
     if len(imgs) == 1:
         return must(http(f"{GRAPH}/{page}/photos", {"url": imgs[0], "caption": cap, "access_token": tok}), "FB photo")["id"]
     ids = [must(http(f"{GRAPH}/{page}/photos", {"url": u, "published": "false", "access_token": tok}), "FB photo upload")["id"]
@@ -525,6 +551,29 @@ def sync_telegram():
         f.write(str(offset))
 
 
+def schedule_reminder(now=None):
+    """Tell Mohamed (daytime, at most every 3 days) when less than 3 days of approved posts are left."""
+    now = now or datetime.now(CAIRO)
+    if not 10 <= now.hour < 20:
+        return
+    mark = os.path.join(STATE, "low_schedule_reminded")
+    if os.path.exists(mark) and now - datetime.fromisoformat(open(mark).read().strip()) < timedelta(days=3):
+        return
+    items = list(load_queue().values())
+    when = lambda it: datetime.strptime(it["publish_at"], "%Y-%m-%d %H:%M").replace(tzinfo=CAIRO)
+    ready = [when(it) for it in items if it.get("approved") and when(it) > now]
+    waiting = sum(1 for it in items if not it.get("approved"))
+    if ready and max(ready) - now >= timedelta(days=3):
+        return
+    left = f"The last approved post goes out {max(ready):%a %-d %b, %H:%M}." if ready else "No approved posts are scheduled."
+    todo = (f"{waiting} post(s) are waiting for your ✅ in this chat." if waiting
+            else "Open Claude and say \"prepare the next posts\".")
+    if telegram(f"🗓 Pathways schedule is running low. {left}\n{todo}"):
+        with open(mark, "w") as f:
+            f.write(now.isoformat())
+        log("low-schedule reminder sent")
+
+
 def self_test():
     """Read-only check that the keys work from wherever this runs. Publishes and sends nothing."""
     tok, ig, page = kc("meta_page_token"), kc("meta_ig_id"), kc("meta_page_id")
@@ -562,6 +611,10 @@ def main():
             check_comments()
         except Exception as e:
             log(f"comment check error: {e}")
+        try:
+            schedule_reminder()
+        except Exception as e:
+            log(f"schedule reminder error: {e}")
     for name in sorted(os.listdir(QUEUE)):
         if name.endswith(".json"):
             try:
