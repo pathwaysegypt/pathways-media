@@ -122,8 +122,10 @@ def stage(posts, code):
         print("staged", p["id"], p["publish_at"], len(p["slides"]), "slides")
     if staged:
         git("add", "posts", "queue")
-        git("commit", "-q", "-m", f"stage {code} posts for approval: {', '.join(staged)}")
-        git("push", "-q")
+        if subprocess.run(["git", "-C", REPO, "diff", "--cached", "--quiet"]).returncode:  # nothing new = already online
+            git("commit", "-q", "-m", f"stage {code} posts for approval: {', '.join(staged)}")
+            git("pull", "-q", "--rebase")
+            git("push", "-q")
     return staged
 
 def send(posts, code, only):
