@@ -1,8 +1,8 @@
 {
   "id": "w03-p10",
   "publish_at": "2026-12-24 20:30",
-  "approved": false,
-  "approved_at": null,
+  "approved": true,
+  "approved_at": "2026-12-19T18:00:19.718040+02:00 via Telegram",
   "platforms": [
     "instagram",
     "facebook"
@@ -16,5 +16,6 @@
     "https://raw.githubusercontent.com/pathwaysegypt/pathways-media/main/posts/w03/p10/post10-slide5.jpg"
   ],
   "status": {},
-  "title": "Karkadeh, Egypt's ruby-red drink"
+  "title": "Karkadeh, Egypt's ruby-red drink",
+  "late_ok": false
 }

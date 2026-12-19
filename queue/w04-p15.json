@@ -1,8 +1,8 @@
 {
   "id": "w04-p15",
   "publish_at": "2027-01-02 10:00",
-  "approved": false,
-  "approved_at": null,
+  "approved": true,
+  "approved_at": "2026-12-19T18:00:19.718040+02:00 via Telegram",
   "platforms": [
     "instagram",
     "facebook"
@@ -17,5 +17,6 @@
     "https://raw.githubusercontent.com/pathwaysegypt/pathways-media/main/posts/w04/p15/post15-slide6.jpg"
   ],
   "status": {},
-  "title": "When to visit Egypt, season by season"
+  "title": "When to visit Egypt, season by season",
+  "late_ok": false
 }

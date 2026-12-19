@@ -1,8 +1,8 @@
 {
   "id": "w03-p12",
   "publish_at": "2026-12-27 15:30",
-  "approved": false,
-  "approved_at": null,
+  "approved": true,
+  "approved_at": "2026-12-19T18:00:19.718040+02:00 via Telegram",
   "platforms": [
     "instagram",
     "facebook"
@@ -13,5 +13,6 @@
     "https://raw.githubusercontent.com/pathwaysegypt/pathways-media/main/posts/w03/p12/post12-slide2.jpg"
   ],
   "status": {},
-  "title": "Word of the week: Yalla"
+  "title": "Word of the week: Yalla",
+  "late_ok": false
 }
