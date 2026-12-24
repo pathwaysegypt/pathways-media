@@ -11,6 +11,20 @@
   "images": [
     "https://raw.githubusercontent.com/pathwaysegypt/pathways-media/main/posts/special/xmas26/christmas-2026.jpg"
   ],
-  "status": {},
+  "status": {
+    "instagram": {
+      "containers_at": "2026-12-24T23:13:27.222739+02:00",
+      "container": "17952368187144250",
+      "publish_tried": "2026-12-24T23:13:32.514244+02:00",
+      "done": true,
+      "id": "18148490047591916",
+      "at": "2026-12-24T23:13:27.001902+02:00"
+    },
+    "facebook": {
+      "done": true,
+      "id": "122122572273532744",
+      "at": "2026-12-24T23:13:27.001902+02:00"
+    }
+  },
   "title": "Merry Christmas"
 }
