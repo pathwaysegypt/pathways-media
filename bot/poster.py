@@ -574,6 +574,27 @@ def schedule_reminder(now=None):
         log("low-schedule reminder sent")
 
 
+def approval_reminder(now=None):
+    """Once per post, between 08:00 and 22:00 Cairo: warn Mohamed when a post due within 26 hours is still not approved."""
+    now = now or datetime.now(CAIRO)
+    if not 8 <= now.hour < 22:
+        return
+    mark = os.path.join(STATE, "approval_reminded.json")
+    done = json.load(open(mark)) if os.path.exists(mark) else {}
+    when = lambda it: datetime.strptime(it["publish_at"], "%Y-%m-%d %H:%M").replace(tzinfo=CAIRO)
+    for it in load_queue().values():
+        key = f"{it['id']} {it['publish_at']}"
+        if it.get("approved") or key in done or not now < when(it) <= now + timedelta(hours=26):
+            continue
+        title = it.get("title") or it["id"]
+        if telegram(f"⏰ \"{title}\" is due {nice(it['publish_at'])} (Cairo) but is not approved yet. "
+                    "Find its preview in this chat and tap ✅, or it will not go out."):
+            done[key] = now.isoformat()
+            with open(mark, "w") as f:
+                json.dump(done, f, indent=1)
+            log(f"{it['id']}: approval reminder sent")
+
+
 def self_test():
     """Read-only check that the keys work from wherever this runs. Publishes and sends nothing."""
     tok, ig, page = kc("meta_page_token"), kc("meta_ig_id"), kc("meta_page_id")
@@ -615,6 +636,10 @@ def main():
             schedule_reminder()
         except Exception as e:
             log(f"schedule reminder error: {e}")
+        try:
+            approval_reminder()
+        except Exception as e:
+            log(f"approval reminder error: {e}")
     for name in sorted(os.listdir(QUEUE)):
         if name.endswith(".json"):
             try:

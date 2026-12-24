@@ -1,8 +1,8 @@
 {
   "id": "w04-p13",
   "publish_at": "2026-12-29 15:30",
-  "approved": false,
-  "approved_at": null,
+  "approved": true,
+  "approved_at": "2026-12-24T23:02:32.125982+02:00 via Claude (Mohamed's order in chat: approve all)",
   "platforms": [
     "instagram",
     "facebook"
