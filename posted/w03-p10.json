@@ -15,7 +15,28 @@
     "https://raw.githubusercontent.com/pathwaysegypt/pathways-media/main/posts/w03/p10/post10-slide4.jpg",
     "https://raw.githubusercontent.com/pathwaysegypt/pathways-media/main/posts/w03/p10/post10-slide5.jpg"
   ],
-  "status": {},
+  "status": {
+    "instagram": {
+      "containers_at": "2026-12-24T20:30:21.769260+02:00",
+      "kids": [
+        "17952345465144250",
+        "17952345483144250",
+        "17952345531144250",
+        "17952345576144250",
+        "17952345642144250"
+      ],
+      "container": "17952345708144250",
+      "publish_tried": "2026-12-24T20:30:58.554127+02:00",
+      "done": true,
+      "id": "18385476223246811",
+      "at": "2026-12-24T20:30:20.898961+02:00"
+    },
+    "facebook": {
+      "done": true,
+      "id": "1372318232638909_122122545651532744",
+      "at": "2026-12-24T20:30:20.898961+02:00"
+    }
+  },
   "title": "Karkadeh, Egypt's ruby-red drink",
   "late_ok": false
 }
