@@ -60,3 +60,5 @@
 2026-12-26 10:00:59 w03-p11: instagram OK 18511795228103838
 2026-12-26 10:01:06 w03-p11: facebook OK 3053739401632536
 2026-12-26 17:00:18 telegram sync error: <urlopen error [Errno 104] Connection reset by peer>
+2026-12-27 15:31:03 w03-p12: instagram OK 18125440909956448
+2026-12-27 15:31:04 w03-p12: facebook FAILED (1) FB photo upload: {'message': 'Missing or invalid image file', 'type': 'OAuthException', 'code': 324, 'error_subcode': 2069019, 'is_transient': True, 'error_user_title': 'Image Required', 'error_user_msg': 'Make sure your Page post includes an image that can be used in an ad.', 'fbtrace_id': 'AuffcrqVh_nwxuHlmo-QdPk'}

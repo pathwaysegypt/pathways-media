@@ -12,7 +12,25 @@
     "https://raw.githubusercontent.com/pathwaysegypt/pathways-media/main/posts/w03/p12/post12-slide1.jpg",
     "https://raw.githubusercontent.com/pathwaysegypt/pathways-media/main/posts/w03/p12/post12-slide2.jpg"
   ],
-  "status": {},
+  "status": {
+    "instagram": {
+      "containers_at": "2026-12-27T15:30:33.841515+02:00",
+      "kids": [
+        "17952942816144250",
+        "17952942834144250"
+      ],
+      "container": "17952942906144250",
+      "publish_tried": "2026-12-27T15:30:59.309834+02:00",
+      "done": true,
+      "id": "18125440909956448",
+      "at": "2026-12-27T15:30:33.518454+02:00"
+    },
+    "facebook": {
+      "error": "FB photo upload: {'message': 'Missing or invalid image file', 'type': 'OAuthException', 'code': 324, 'error_subcode': 2069019, 'is_transient': True, 'error_user_title': 'Image Required', 'error_user_msg': 'Make sure your Page post includes an image that can be used in an ad.', 'fbtrace_id': 'Auffcrq",
+      "at": "2026-12-27T15:30:33.518454+02:00",
+      "fails": 1
+    }
+  },
   "title": "Word of the week: Yalla",
   "late_ok": false
 }
