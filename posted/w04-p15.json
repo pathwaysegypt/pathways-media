@@ -16,7 +16,29 @@
     "https://raw.githubusercontent.com/pathwaysegypt/pathways-media/main/posts/w04/p15/post15-slide5.jpg",
     "https://raw.githubusercontent.com/pathwaysegypt/pathways-media/main/posts/w04/p15/post15-slide6.jpg"
   ],
-  "status": {},
+  "status": {
+    "instagram": {
+      "containers_at": "2027-01-02T10:00:14.906866+02:00",
+      "kids": [
+        "17954157606144250",
+        "17954157624144250",
+        "17954157666144250",
+        "17954157714144250",
+        "17954157735144250",
+        "17954157756144250"
+      ],
+      "container": "17954157807144250",
+      "publish_tried": "2027-01-02T10:00:47.292550+02:00",
+      "done": true,
+      "id": "17959199226083578",
+      "at": "2027-01-02T10:00:14.546628+02:00"
+    },
+    "facebook": {
+      "done": true,
+      "id": "1372318232638909_122124195561532744",
+      "at": "2027-01-02T10:00:14.546628+02:00"
+    }
+  },
   "title": "When to visit Egypt, season by season",
   "late_ok": false
 }
