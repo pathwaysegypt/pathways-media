@@ -1,8 +1,8 @@
 {
   "id": "w05-p18",
   "publish_at": "2027-01-07 10:00",
-  "approved": false,
-  "approved_at": null,
+  "approved": true,
+  "approved_at": "2027-01-02T14:06:37.461583+02:00 via Claude (Mohamed's order in chat: approve all)",
   "platforms": [
     "instagram",
     "facebook"
